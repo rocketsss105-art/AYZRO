@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سباق النيون - تحدي السرعة</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background: #090b14;
+      color: #fff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    #gameContainer {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      height: 100vh;
+      max-height: 820px;
+      background: #101426;
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.25);
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-box {
+      background: rgba(10, 14, 28, 0.78);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(4px);
+    }
+    .hud-label { font-size: 11px; color: #94a3b8; }
+    .hud-val { font-size: 18px; font-weight: bold; color: #00f0ff; }
+    #nitroBarWrap {
+      width: 110px;
+      height: 10px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    #nitroBar {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff007f, #00f0ff);
+      transition: width 0.08s linear;
+    }
+    #muteBtn {
+      pointer-events: auto;
+      background: rgba(10, 14, 28, 0.8);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    /* Overlay Screens */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 11, 22, 0.9);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 20;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+    h1 {
+      font-size: 32px;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #00f0ff, #ff007f);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sub { color: #cbd5e1; font-size: 14px; margin-bottom: 18px; }
+    .cars-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+    .car-card {
+      background: #141a33;
+      border: 2px solid #263159;
+      border-radius: 14px;
+      padding: 12px 10px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .car-card.selected {
+      border-color: #00f0ff;
+      background: #1a2447;
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.35);
+    }
+    .car-swatch {
+      width: 46px;
+      height: 22px;
+      border-radius: 6px;
+      margin: 0 auto 8px;
+      border: 2px solid rgba(255,255,255,0.6);
+    }
+    .car-name { font-weight: bold; font-size: 14px; margin-bottom: 4px; }
+    .car-stats { font-size: 11px; color: #94a3b8; }
+    .btn {
+      background: linear-gradient(90deg, #00c6ff, #ff007f);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 36px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 198, 255, 0.35);
+    }
+    .btn:active { transform: scale(0.96); }
+    /* Touch Controls */
+    #touchControls {
+      position: absolute;
+      bottom: 16px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .touch-group { display: flex; gap: 10px; pointer-events: auto; }
+    .t-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.65);
+      border: 2px solid rgba(0, 240, 255, 0.5);
+      color: #fff;
+      font-size: 22px;
+      font-weight: bold;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      touch-action: none;
+    }
+    .t-btn.nitro {
+      width: 72px;
+      height: 60px;
+      border-radius: 16px;
+      border-color: #ff007f;
+      color: #ff80bf;
+      font-size: 14px;
+    }
+    .t-btn:active { background: rgba(0, 240, 255, 0.35); }
+    .controls-hint { font-size: 12px; color: #94a3b8; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-box">
+        <div class="hud-label">النقاط | أعلى: <span id="bestScore">0</span></div>
+        <div class="hud-val" id="scoreVal">0</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">السرعة: <span id="speedVal">120</span> كم/س</div>
+        <div id="nitroBarWrap"><div id="nitroBar"></div></div>
+      </div>
+      <button id="muteBtn" title="كتم/تشغيل الصوت">🔊</button>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="overlay">
+      <h1>سباق النيون</h1>
+      <div class="sub">اختر سيارتك الخيالية وابدأ التحدي</div>
+      <div class="cars-grid" id="carsGrid"></div>
+      <button class="btn" id="startBtn">ابدأ السباق</button>
+      <div class="controls-hint">الكمبيوتر: الأسهم (يمين/يسار) + Space للنيترو<br>الهاتف: أزرار اللمس أسفل الشاشة</div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="overlay hidden">
+      <h1>انتهى السباق!</h1>
+      <div class="sub" id="finalStats">النقاط: 0</div>
+      <button class="btn" id="restartBtn">إعادة اللعب</button>
+      <button class="btn" id="menuBtn" style="margin-top:10px; background:#263159;">اختيار سيارة أخرى</button>
+    </div>
+
+    <!-- Touch Controls -->
+    <div id="touchControls" class="hidden">
+      <div class="touch-group">
+        <div class="t-btn" id="leftBtn">◀</div>
+        <div class="t-btn" id="rightBtn">▶</div>
+      </div>
+      <div class="touch-group">
+        <div class="t-btn nitro" id="nitroBtn">نيترو</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('gameContainer');
+
+    function resize() {
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // السيارات الخيالية (بدون أي علامات تجارية)
+    const CARS = [
+      { id: 'nexode', name: 'نيكسود GT', color: '#00f0ff', accent: '#0055ff', speed: 1.0, handling: 1.05, nitro: 1.05 },
+      { id: 'strike', name: 'سترايك V8', color: '#ff2a5f', accent: '#ff9900', speed: 1.1, handling: 0.95, nitro: 1.0 },
+      { id: 'phantom', name: 'فانتوم X', color: '#a855f7', accent: '#00f0ff', speed: 1.05, handling: 1.1, nitro: 0.95 },
+      { id: 'volt', name: 'فولت Z', color: '#22c55e', accent: '#eab308', speed: 0.98, handling: 1.0, nitro: 1.2 }
+    ];
+    let selectedCar = CARS[0];
+
+    // واجهة اختيار السيارات
+    const carsGrid = document.getElementById('carsGrid');
+    function renderCarCards() {
+      carsGrid.innerHTML = '';
+      CARS.forEach(car => {
+        const div = document.createElement('div');
+        div.className = 'car-card' + (selectedCar.id === car.id ? ' selected' : '');
+        div.innerHTML = `
+          <div class="car-swatch" style="background: linear-gradient(135deg, ${car.color}, ${car.accent})"></div>
+          <div class="car-name">${car.name}</div>
+          <div class="car-stats">سرعة: ${Math.round(car.speed*100)} | تحكم: ${Math.round(car.handling*100)}</div>
+        `;
+        div.onclick = () => { selectedCar = car; renderCarCards(); };
+        carsGrid.appendChild(div);
+      });
+    }
+    renderCarCards();
+
+    // نظام الصوت (Web Audio API)
+    let audioCtx = null;
+    let muted = false;
+    document.getElementById('muteBtn').onclick = () => {
+      muted = !muted;
+      document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+    };
+    function beep(freq, duration = 0.09, type = 'sine', vol = 0.08) {
+      if (muted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    // متغيرات اللعبة
+    const LANES = 4;
+    let gameRunning = false;
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem('neon_race_best') || '0', 10);
+    document.getElementById('bestScore').textContent = bestScore;
+
+    let roadOffset = 0;
+    let baseSpeed = 6;
+    let currentSpeed = 6;
+    let nitro = 100;
+    let shieldTimer = 0;
+    let shake = 0;
+
+    const player = { x: 0, y: 0, w: 42, h: 74, laneSpeed: 7 };
+    let enemies = [];
+    let items = [];
+    let spawnTimer = 0;
+    let itemTimer = 0;
+
+    const keys = { left: false, right: false, nitro: false };
+    window.addEventListener('keydown', e => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'Space') { keys.nitro = true; e.preventDefault(); }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      if (e.code === 'Space') keys.nitro = false;
+    });
+
+    function bindTouch(id, key) {
+      const el = document.getElementById(id);
+      const start = e => { e.preventDefault(); keys[key] = true; };
+      const end = e => { e.preventDefault(); keys[key] = false; };
+      el.addEventListener('touchstart', start);
+      el.addEventListener('touchend', end);
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+    }
+    bindTouch('leftBtn', 'left');
+    bindTouch('rightBtn', 'right');
+    bindTouch('nitroBtn', 'nitro');
+
+    function getRoadBounds() {
+      const margin = Math.max(24, canvas.width * 0.08);
+      return { left: margin, right: canvas.width - margin, width: canvas.width - margin * 2 };
+    }
+
+    function startGame() {
+      score = 0;
+      baseSpeed = 6 * selectedCar.speed;
+      currentSpeed = baseSpeed;
+      nitro = 100;
+      shieldTimer = 0;
+      enemies = [];
+      items = [];
+      spawnTimer = 0;
+      itemTimer = 0;
+      player.x = canvas.width / 2 - player.w / 2;
+      player.y = canvas.height - player.h - 105;
+      gameRunning = true;
+
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      document.getElementById('touchControls').classList.remove('hidden');
+      beep(520, 0.12, 'triangle');
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById('startBtn').onclick = startGame;
+    document.getElementById('restartBtn').onclick = startGame;
+    document.getElementById('menuBtn').onclick = () => {
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      document.getElementById('startScreen').classList.remove('hidden');
+    };
+
+    function gameOver() {
+      gameRunning = false;
+      beep(140, 0.35, 'sawtooth', 0.14);
+      if (score > bestScore) {
+        bestScore = Math.floor(score);
+        localStorage.setItem('neon_race_best', bestScore);
+        document.getElementById('bestScore').textContent = bestScore;
+      }
+      document.getElementById('finalStats').textContent = `النقاط: ${Math.floor(score)} | أعلى نتيجة: ${bestScore}`;
+      document.getElementById('gameOverScreen').classList.remove('hidden');
+      document.getElementById('touchControls').classList.add('hidden');
+    }
+
+    function drawCar(x, y, w, h, color, accent, isPlayer = false) {
+      ctx.save();
+      // ظل
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(x + 4, y + 6, w, h);
+
+      // جسم السيارة
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 8);
+      ctx.fill();
+
+      // خط تصميمي
+      ctx.fillStyle = accent;
+      ctx.fillRect(x + w * 0.36, y + 4, w * 0.28, h - 8);
+
+      // زجاج
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(x + 6, y + (isPlayer ? 16 : h - 28), w - 12, 14, 4);
+      ctx.fill();
+
+      // أضواء أمامية
+      ctx.fillStyle = isPlayer ? '#fef08a' : '#ff4d4d';
+      ctx.fillRect(x + 4, isPlayer ? y + 1 : y + h - 4, 8, 4);
+      ctx.fillRect(x + w - 12, isPlayer ? y + 1 : y + h - 4, 8, 4);
+
+      // درع
+      if (isPlayer && shieldTimer > 0) {
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h / 2, h * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function update() {
+      const road = getRoadBounds();
+      const usingNitro = keys.nitro && nitro > 2;
+      if (usingNitro) {
+        nitro = Math.max(0, nitro - 0.9 / selectedCar.nitro);
+        currentSpeed = baseSpeed * 1.85;
+        shake = 3;
+      } else {
+        nitro = Math.min(100, nitro + 0.14);
+        currentSpeed += (baseSpeed - currentSpeed) * 0.12;
+        shake = 0;
+      }
+      if (shieldTimer > 0) shieldTimer -= 1 / 60;
+
+      // تحرك اللاعب
+      const move = player.laneSpeed * selectedCar.handling;
+      if (keys.left) player.x -= move;
+      if (keys.right) player.x += move;
+      if (player.x < road.left + 6) player.x = road.left + 6;
+      if (player.x + player.w > road.right - 6) player.x = road.right - 6 - player.w;
+
+      // زيادة الصعوبة والنقاط
+      baseSpeed = Math.min(13.5, (6 + score / 1800) * selectedCar.speed);
+      score += currentSpeed * 0.12;
+      roadOffset = (roadOffset + currentSpeed * 1.4) % 80;
+
+      // توليد السيارات المنافسة
+      spawnTimer++;
+      const spawnRate = Math.max(26, Math.floor(68 - score / 250));
+      if (spawnTimer > spawnRate) {
+        spawnTimer = 0;
+        const lane = Math.floor(Math.random() * LANES);
+        const laneW = road.width / LANES;
+        const ex = road.left + lane * laneW + (laneW - 42) / 2;
+        const colors = ['#f97316', '#e11d48', '#38bdf8', '#facc15', '#94a3b8'];
+        enemies.push({
+          x: ex, y: -90, w: 42, h: 72,
+          speed: currentSpeed * (0.45 + Math.random() * 0.3),
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+
+      // توليد العناصر (عملة / نيترو / درع)
+      itemTimer++;
+      if (itemTimer > 110) {
+        itemTimer = 0;
+        const lane = Math.floor(Math.random() * LANES);
+        const laneW = road.width / LANES;
+        const ix = road.left + lane * laneW + laneW / 2;
+        const types = ['coin', 'coin', 'nitro', 'shield'];
+        items.push({ x: ix, y: -30, r: 14, type: types[Math.floor(Math.random() * types.length)] });
+      }
+
+      // تحديث الأعداء
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.y += currentSpeed * 0.55 + e.speed * 0.35;
+        if (e.y > canvas.height + 100) {
+          enemies.splice(i, 1);
+          continue;
+        }
+        // تصادم
+        if (
+          player.x < e.x + e.w - 5 &&
+          player.x + player.w > e.x + 5 &&
+          player.y < e.y + e.h - 5 &&
+          player.y + player.h > e.y + 5
+        ) {
+          if (shieldTimer > 0) {
+            enemies.splice(i, 1);
+            shieldTimer = 0;
+            beep(320, 0.2, 'square');
+          } else {
+            gameOver();
+            return;
+          }
+        }
+      }
+
+      // تحديث العناصر
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += currentSpeed * 0.9;
+        if (it.y > canvas.height + 40) {
+          items.splice(i, 1);
+          continue;
+        }
+        const dx = (player.x + player.w / 2) - it.x;
+        const dy = (player.y + player.h / 2) - it.y;
+        if (Math.hypot(dx, dy) < 36) {
+          if (it.type === 'coin') { score += 100; beep(880, 0.08, 'sine'); }
+          else if (it.type === 'nitro') { nitro = Math.min(100, nitro + 40); beep(660, 0.12, 'triangle'); }
+          else if (it.type === 'shield') { shieldTimer = 5; beep(520, 0.15, 'sine'); }
+          items.splice(i, 1);
+        }
+      }
+
+      // تحديث HUD
+      document.getElementById('scoreVal').textContent = Math.floor(score);
+      document.getElementById('speedVal').textContent = Math.round(currentSpeed * 22);
+      document.getElementById('nitroBar').style.width = `${nitro}%`;
+    }
+
+    function draw() {
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      }
+
+      // خلفية جانبية
+      ctx.fillStyle = '#0c1020';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const road = getRoadBounds();
+      // الإسفلت
+      ctx.fillStyle = '#1b2238';
+      ctx.fillRect(road.left, 0, road.width, canvas.height);
+
+      // حواف نيون
+      ctx.fillStyle = '#00f0ff';
+      ctx.fillRect(road.left - 4, 0, 4, canvas.height);
+      ctx.fillStyle = '#ff007f';
+      ctx.fillRect(road.right, 0, 4, canvas.height);
+
+      // خطوط المسارات
+      const laneW = road.width / LANES;
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([36, 44]);
+      ctx.lineDashOffset = -roadOffset;
+      for (let i = 1; i < LANES; i++) {
+        ctx.beginPath();
+        ctx.moveTo(road.left + i * laneW, 0);
+        ctx.lineTo(road.left + i * laneW, canvas.height);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // العناصر
+      items.forEach(it => {
+        ctx.beginPath();
+        ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+        if (it.type === 'coin') ctx.fillStyle = '#facc15';
+        else if (it.type === 'nitro') ctx.fillStyle = '#ff007f';
+        else ctx.fillStyle = '#00f0ff';
+        ctx.fill();
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(it.type === 'coin' ? '$' : it.type === 'nitro' ? 'N' : 'S', it.x, it.y + 1);
+      });
+
+      // السيارات المنافسة
+      enemies.forEach(e => drawCar(e.x, e.y, e.w, e.h, e.color, '#111827', false));
+
+      // لهب النيترو للاعب
+      if (keys.nitro && nitro > 2) {
+        ctx.fillStyle = '#ff007f';
+        ctx.beginPath();
+        ctx.moveTo(player.x + 10, player.y + player.h);
+        ctx.lineTo(player.x + player.w / 2, player.y + player.h + 24 + Math.random() * 12);
+        ctx.lineTo(player.x + player.w - 10, player.y + player.h);
+        ctx.fill();
+      }
+
+      // سيارة اللاعب
+      drawCar(player.x, player.y, player.w, player.h, selectedCar.color, selectedCar.accent, true);
+
+      ctx.restore();
+    }
+
+    function loop() {
+      if (!gameRunning) return;
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
